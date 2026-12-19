@@ -50,7 +50,7 @@ class UpdateManager private constructor(private val context: Context) {
         private const val MIN_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
         private const val NOTIFICATION_CHANNEL_UPDATE = "kana_app_update_channel"
         private const val NOTIFICATION_ID_UPDATE = 2002
-        private const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/ayashiiiyo/kana/releases/latest"
+        private const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/Rian88768/This-my-apl/releases/latest"
 
         @Volatile
         private var instance: UpdateManager? = null
@@ -96,15 +96,8 @@ class UpdateManager private constructor(private val context: Context) {
      * seamless fallback to the universal -release.apk asset.
      */
     suspend fun checkForUpdate(force: Boolean = false): UpdateInfo? = withContext(Dispatchers.IO) {
-        // Local builds (versionName suffix "-rN", e.g. 4.0.51-r1) are signed
-        // with a local keystore, so an upstream GitHub release can never be
-        // installed over them (signature mismatch) and the version compare
-        // below would treat the same upstream version as newer than this
-        // "prerelease". Skip the upstream update check entirely.
-        if (BuildConfig.VERSION_NAME.contains("-r")) {
-            Log.d(TAG, "Local build ${BuildConfig.VERSION_NAME}; skipping upstream update check.")
-            return@withContext null
-        }
+        // Update check points at ThatsmeSul's own GitHub releases
+        // (Rian88768/This-my-apl), including -rN builds.
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastCheck = prefs.getLong(KEY_LAST_CHECK_TIME, 0L)
         val now = System.currentTimeMillis()
@@ -479,6 +472,12 @@ class UpdateManager private constructor(private val context: Context) {
             if (latestVal > currVal) return true
             if (latestVal < currVal) return false
         }
+        // Same core version: compare the -rN revision suffix (r4 > r3).
+        fun revision(v: String): Int =
+            Regex("-r(\\d+)").find(v)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val currRev = revision(cleanCurr)
+        val latestRev = revision(cleanLatest)
+        if (latestRev != currRev) return latestRev > currRev
         val currIsPre = cleanCurr.contains("-")
         val latestIsPre = cleanLatest.contains("-")
         return currIsPre && !latestIsPre
