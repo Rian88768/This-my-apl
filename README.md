@@ -17,7 +17,17 @@
 
 **Kana** adalah pemutar musik Android open-source yang dibangun dengan **Jetpack Compose** dan **AndroidX Media3**. Sumber lagu menggunakan **YouTube Music** melalui **NewPipe Extractor** dan InnerTube API, tanpa iklan dan tanpa pelacak.
 
-Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya [ayashiiiyo](https://github.com/ayashiiiyo), yang dikembangkan ulang dan diperluas oleh **ZennzDev**.
+Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya [ayashiiiyo](https://github.com/ayashiiiyo), yang dikembangkan ulang dan diperluas oleh **ZennzDev**, dan kini diperbarui oleh **ThatsmeSul**.
+
+---
+
+## Pembaruan Terbaru — 4.0.51-r3
+
+- **Scrobble Last.fm** — hubungkan akun Last.fm kamu di Pengaturan → Last.fm Scrobble. Setiap pengguna mengisi API Key + Shared Secret miliknya sendiri (tidak ada API key bawaan), lalu lagu yang diputar mengirim *now playing* dan ter-scrobble otomatis setelah 50% durasi atau 4 menit.
+- **Halaman Developers** — label tautan diperbaiki menjadi **Saluran WhatsApp**, dengan kredit terpisah untuk proyek asal [ayashiiiyo/kuro](https://github.com/ayashiiiyo/kuro).
+- **Perbaikan Pengaturan** — judul "Gaya Antarmuka" tidak lagi terjepit; pilihan gaya kini tampil penuh di bawah judulnya.
+
+Unduh APK terbaru di halaman [Releases](https://github.com/Rian88768/This-my-apl/releases).
 
 ---
 
@@ -44,6 +54,7 @@ Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya
 - Playback Media3/ExoPlayer dengan MediaSession dan kontrol notifikasi.
 - Playlist kustom, favorit, riwayat, antrean persisten, dan rekomendasi on-device.
 - Widget homescreen, equalizer, serta output audio pintar (Bluetooth / kabel / speaker).
+- Scrobble **Last.fm** dengan API key milik pengguna sendiri.
 - Tema gelap (OLED hitam) dan terang, dengan warna aksen yang bisa diganti.
 
 ---
@@ -100,6 +111,9 @@ kuro-core/       # native core (Rust)
 
 **ZennzDev** - Developer & Maintainer
 GitHub: [@ZenzzXD](https://github.com/ZenzzXD)
+
+Diperbarui oleh **ThatsmeSul**
+GitHub: [@Rian88768](https://github.com/Rian88768) · [Saluran WhatsApp](https://whatsapp.com/channel/0029Vb8Ngxn29752W4bgk70Z)
 
 ## Lisensi
 
