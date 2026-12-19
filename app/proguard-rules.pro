@@ -1,0 +1,108 @@
+# Preserve Parcelables and Bundleables for Binder IPC (MediaController <-> PlaybackService)
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final ** CREATOR;
+}
+-keepclassmembers class **$CREATOR {
+    *;
+}
+-keepclassmembers class * implements androidx.media3.common.Bundleable {
+    public static final ** CREATOR;
+}
+
+# Keep attributes for reflection and serialization
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# R8 DEX compaction and debug log stripping for smaller release APKs
+-allowaccessmodification
+-repackageclasses 'kana.p'
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+
+# Media3 & Android Support (Consumer rules are packaged with Media3 AARs)
+-dontwarn androidx.media3.**
+-dontwarn android.support.v4.media.**
+
+# NewPipeExtractor: keep core entrypoints & YouTube service while allowing R8 to tree-shake unused services
+-dontwarn org.schabi.newpipe.extractor.**
+-keep class org.schabi.newpipe.extractor.NewPipe { *; }
+-keep class org.schabi.newpipe.extractor.ServiceList { *; }
+-keep class org.schabi.newpipe.extractor.StreamingService { *; }
+-keep class org.schabi.newpipe.extractor.services.youtube.** { *; }
+-keep class * extends org.schabi.newpipe.extractor.StreamingService {
+    public <init>(...);
+}
+
+# NanoJSON & Jsoup: allow R8 dead-code elimination on unused HTML/DOM methods
+-dontwarn com.grack.nanojson.**
+-keep class com.grack.nanojson.** { *; }
+-dontwarn org.jsoup.**
+
+# Mozilla Rhino: keep reflection-loaded runtime & VMBridge classes, strip unused debugger/tools
+-dontwarn org.mozilla.javascript.**
+-keep class org.mozilla.javascript.Context { *; }
+-keep class org.mozilla.javascript.ContextFactory { *; }
+-keep class org.mozilla.javascript.Scriptable { *; }
+-keep class org.mozilla.javascript.ScriptableObject { *; }
+-keep class org.mozilla.javascript.IdScriptableObject { *; }
+-keep class org.mozilla.javascript.Function { *; }
+-keep class org.mozilla.javascript.BaseFunction { *; }
+-keep class org.mozilla.javascript.Native* { *; }
+-keep class org.mozilla.javascript.regexp.** { *; }
+-keep class org.mozilla.javascript.typedarrays.** { *; }
+-keep class org.mozilla.javascript.json.** { *; }
+-keep class org.mozilla.javascript.VMBridge { *; }
+-keep class org.mozilla.javascript.jdk15.** { *; }
+-keep class org.mozilla.javascript.jdk18.** { *; }
+-keep class * extends org.mozilla.javascript.VMBridge { *; }
+-dontwarn com.google.protobuf.**
+
+# OkHttp & Okio (Consumer rules are packaged with OkHttp)
+-dontwarn okhttp3.**
+-dontwarn okio.**
+
+# Kana App Models & Auth Bridge
+-keep class zen.kana.app.data.model.** { *; }
+-keep class zen.kana.app.data.auth.UserAccount { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Kana Native Core (Rust JNI)
+-keepclasseswithmembernames class zen.kana.app.data.native.KanaNativeCore {
+    native <methods>;
+}
+-keep class zen.kana.app.data.native.** { *; }
+
+# --- Local r1 additions: Supabase / Ktor / kotlinx-serialization ---
+# Supabase (postgrest/realtime/auth) and Ktor rely on reflection and
+# service-loader style lookups; keep them intact, tree-shake the rest.
+-keep class io.github.jan.supabase.** { *; }
+-dontwarn io.github.jan.supabase.**
+-keep class io.ktor.** { *; }
+-dontwarn io.ktor.**
+
+# kotlinx-serialization runtime + generated serializers
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault
+-keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class **$$serializer { *; }
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable <fields>;
+    *** Companion;
+}
+-keepclasseswithmembers class * {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-dontwarn kotlinx.serialization.**
+
+# Coil (consumer rules ship with the AAR; silence optional-dep warnings)
+-dontwarn coil.**
+-keep class coil.** { *; }
+
+# Compose runtime: keep snapshot/state internals referenced reflectively
+-dontwarn androidx.compose.**

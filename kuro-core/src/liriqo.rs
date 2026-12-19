@@ -1,0 +1,562 @@
+use serde::{Deserialize, Serialize};
+
+fn default_neg_one() -> i64 {
+    -1
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct LiriqoWord {
+    #[serde(default)]
+    pub text: String,
+    #[serde(default = "default_neg_one")]
+    pub start: i64,
+    #[serde(default = "default_neg_one")]
+    pub end: i64,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct LiriqoTimedLine {
+    #[serde(default)]
+    pub id: Option<usize>,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default = "default_neg_one")]
+    pub start: i64,
+    #[serde(default = "default_neg_one")]
+    pub end: i64,
+    #[serde(default)]
+    pub words: Option<Vec<LiriqoWord>>,
+    #[serde(default, rename = "isCue")]
+    pub is_cue: Option<bool>,
+    #[serde(default, rename = "isInstrumental")]
+    pub is_instrumental: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct LiriqoTrack {
+    #[serde(default)]
+    pub provider: String,
+    #[serde(default, rename = "syncLevel")]
+    pub sync_level: Option<String>,
+    #[serde(default)]
+    pub tier: Option<String>,
+    #[serde(default)]
+    pub timed: Option<Vec<LiriqoTimedLine>>,
+    #[serde(default)]
+    pub plain: Option<String>,
+    #[serde(default)]
+    pub lrc: Option<String>,
+    #[serde(default)]
+    pub ttml: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct LiriqoResponse {
+    #[serde(default, rename = "videoId")]
+    pub video_id: Option<String>,
+    #[serde(default)]
+    pub tracks: Option<Vec<LiriqoTrack>>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct NormalizedLyricLine {
+    pub time_ms: i64,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_time_ms: Option<i64>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct NormalizedLyrics {
+    pub provider: String,
+    pub is_synced: bool,
+    pub lines: Vec<NormalizedLyricLine>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NetEaseCreditToken {
+    #[serde(default)]
+    tx: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct NetEaseJsonLine {
+    #[serde(default)]
+    t: Option<i64>,
+    #[serde(default)]
+    c: Option<Vec<NetEaseCreditToken>>,
+}
+
+const PROVIDER_RANK: &[&str] = &[
+    "apple_music_liriqo",
+    "musixmatch",
+    "unison_community",
+    "netease",
+    "kugou_legato",
+    "qq_portato",
+    "lrclib",
+    "ytm_line",
+];
+
+fn provider_rank(provider: &str) -> usize {
+    PROVIDER_RANK
+        .iter()
+        .position(|&p| p == provider)
+        .unwrap_or(99)
+}
+
+fn unwrap_netease_json_line(text: &str) -> Option<(Option<i64>, Option<String>)> {
+    let t = text.trim();
+    if !t.starts_with('{') || !t.ends_with('}') {
+        return None;
+    }
+    /* Parse the JSON exactly once and hand the result to the caller; earlier
+       code re-parsed the same string on every subsequent check. */
+    let parsed: Option<NetEaseJsonLine> = serde_json::from_str::<NetEaseJsonLine>(t).ok();
+    match parsed {
+        Some(p) if p.c.is_some() => {
+            let joined: String = p
+                .c
+                .unwrap_or_default()
+                .into_iter()
+                .map(|tok| tok.tx)
+                .collect();
+            Some((p.t, Some(joined.trim().to_string())))
+        }
+        /* JSON-shaped but not a NetEase token line: no unwrap possible. */
+        _ => Some((None, None)),
+    }
+}
+
+fn starts_with_ignore_ascii_case(hay: &str, prefix: &str) -> bool {
+    hay.len() >= prefix.len()
+        && hay.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+}
+
+fn contains_ignore_ascii_case(hay: &str, needle: &str) -> bool {
+    let h = hay.as_bytes();
+    let n = needle.as_bytes();
+    if n.is_empty() || h.len() < n.len() {
+        return false;
+    }
+    /* ASCII-only fold: UTF-8 continuation bytes (>= 0x80) never equal an ASCII
+       needle byte, so byte-level scanning cannot match mid-character. */
+    let first = n[0].to_ascii_lowercase();
+    let mut i = 0;
+    while i <= h.len() - n.len() {
+        if h[i].to_ascii_lowercase() == first {
+            let mut j = 1;
+            while j < n.len() && h[i + j].to_ascii_lowercase() == n[j].to_ascii_lowercase() {
+                j += 1;
+            }
+            if j == n.len() {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/* Junk heuristics on already-trimmed, already-unwrapped text. Runs without
+   allocating (no to_lowercase copy per lyric line). */
+fn is_junk_text(t: &str) -> bool {
+    if t.is_empty() {
+        return true;
+    }
+    if (t.starts_with('{') && t.ends_with('}'))
+        || t.contains("\"tx\":")
+        || t.contains("\"c\":[")
+    {
+        return true;
+    }
+    if t.starts_with("——") || t.starts_with("···") {
+        return true;
+    }
+    /* CJK markers are case-stable: match directly, no allocation. */
+    if t.contains("纯音乐")
+        || t.contains("请欣赏")
+        || t.contains("无歌词")
+        || t.contains("純音樂")
+        || t.contains("版权所有")
+        || contains_ignore_ascii_case(t, "instrumental")
+        || contains_ignore_ascii_case(t, "translation provided")
+        || contains_ignore_ascii_case(t, "lirik tidak tersedia")
+    {
+        return true;
+    }
+    if starts_with_ignore_ascii_case(t, "written by")
+        || starts_with_ignore_ascii_case(t, "produced by")
+        || starts_with_ignore_ascii_case(t, "composed by")
+        || starts_with_ignore_ascii_case(t, "arranged by")
+        || starts_with_ignore_ascii_case(t, "lyrics by")
+        || starts_with_ignore_ascii_case(t, "lyricist")
+        || starts_with_ignore_ascii_case(t, "composer")
+        || starts_with_ignore_ascii_case(t, "arranger")
+        || starts_with_ignore_ascii_case(t, "penulis lirik")
+        || starts_with_ignore_ascii_case(t, "komposer")
+        || starts_with_ignore_ascii_case(t, "aransemen")
+        || starts_with_ignore_ascii_case(t, "produser")
+        || t.starts_with("作词")
+        || t.starts_with("作詞")
+        || t.starts_with("作曲")
+        || t.starts_with("编曲")
+        || t.starts_with("編曲")
+        || t.starts_with("词曲")
+        || t.starts_with("制作人")
+        || t.starts_with("製作人")
+        || t.starts_with("和声")
+        || t.starts_with("混音")
+        || t.starts_with("母带")
+        || t.starts_with("录音")
+        || t.starts_with("吉他")
+        || t.starts_with("贝斯")
+        || t.starts_with("鼓")
+        || t.starts_with("弦乐")
+        || t.starts_with("演唱")
+        || t.starts_with("原唱")
+        || t.starts_with("出品")
+        || t.starts_with("发行")
+        || t.starts_with("词:")
+        || t.starts_with("词：")
+        || t.starts_with("曲:")
+        || t.starts_with("曲：")
+        || t.starts_with("编:")
+        || t.starts_with("编：")
+    {
+        return true;
+    }
+    false
+}
+
+fn sanitize_lyric_line_text(raw: &str) -> Option<(Option<i64>, String)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    match unwrap_netease_json_line(trimmed) {
+        /* Not JSON-shaped: plain lyric text. */
+        None => {
+            if is_junk_text(trimmed) {
+                None
+            } else {
+                Some((None, trimmed.to_string()))
+            }
+        }
+        Some((json_time, unwrapped)) => match unwrapped {
+            Some(text) => {
+                if text.is_empty() || is_junk_text(text.trim()) {
+                    None
+                } else {
+                    Some((json_time, text))
+                }
+            }
+            /* JSON-shaped but not a NetEase token line: fall back to junk check. */
+            None => {
+                if is_junk_text(trimmed) {
+                    None
+                } else {
+                    Some((json_time, trimmed.to_string()))
+                }
+            }
+        },
+    }
+}
+
+pub fn parse_liriqo_response(json_str: &str, duration_ms: i64) -> Option<NormalizedLyrics> {
+    if json_str.trim().is_empty() {
+        return None;
+    }
+
+    let parsed: LiriqoResponse = serde_json::from_str(json_str).ok()?;
+    let tracks = parsed.tracks?;
+    if tracks.is_empty() {
+        return None;
+    }
+
+    /* Candidate: (score, is_synced, provider, lines) */
+    let mut candidates: Vec<(i32, bool, String, Vec<NormalizedLyricLine>)> = Vec::new();
+
+    for track in tracks {
+        let p_rank = provider_rank(&track.provider) as i32;
+        let is_syllable_or_word = track.sync_level.as_deref() == Some("syllable")
+            || track.sync_level.as_deref() == Some("word");
+
+        /* Priority 1: Parsed timed lines */
+        if let Some(timed) = track.timed {
+            if !timed.is_empty() {
+                let mut valid_lines: Vec<NormalizedLyricLine> = Vec::new();
+                for line in timed {
+                    if line.is_instrumental == Some(true) || line.is_cue == Some(true) {
+                        continue;
+                    }
+                    let (_, clean_text) = match sanitize_lyric_line_text(&line.text) {
+                        Some(pair) => pair,
+                        None => continue,
+                    };
+                    if line.start < 0 {
+                        continue;
+                    }
+                    /* Fits duration guard: skip line if starts > 10s after track duration */
+                    if duration_ms > 0 && line.start > duration_ms + 10_000 {
+                        continue;
+                    }
+
+                    valid_lines.push(NormalizedLyricLine {
+                        time_ms: line.start,
+                        text: clean_text,
+                        end_time_ms: if line.end > line.start { Some(line.end) } else { None },
+                    });
+                }
+
+                if !valid_lines.is_empty() {
+                    valid_lines.sort_by_key(|l| l.time_ms);
+                    let score = if is_syllable_or_word {
+                        1000 - p_rank
+                    } else {
+                        500 - p_rank
+                    };
+                    candidates.push((score, true, track.provider.clone(), valid_lines));
+                    continue;
+                }
+            }
+        }
+
+        /* Priority 2: Standard LRC fallback if timed was absent */
+        if let Some(lrc_str) = track.lrc {
+            if !lrc_str.trim().is_empty() {
+                let mut valid_lines = parse_lrc_lines(&lrc_str, duration_ms);
+                if !valid_lines.is_empty() {
+                    valid_lines.sort_by_key(|l| l.time_ms);
+                    let score = 300 - p_rank;
+                    candidates.push((score, true, track.provider.clone(), valid_lines));
+                    continue;
+                }
+            }
+        }
+
+        /* Priority 3: Plain text fallback */
+        if let Some(plain_str) = track.plain {
+            if !plain_str.trim().is_empty() {
+                let mut valid_lines: Vec<NormalizedLyricLine> = Vec::new();
+                for line in plain_str.lines() {
+                    if let Some((_, clean_text)) = sanitize_lyric_line_text(line) {
+                        valid_lines.push(NormalizedLyricLine {
+                            time_ms: 0,
+                            text: clean_text,
+                            end_time_ms: None,
+                        });
+                    }
+                }
+                if !valid_lines.is_empty() {
+                    let score = 100 - p_rank;
+                    candidates.push((score, false, track.provider.clone(), valid_lines));
+                }
+            }
+        }
+    }
+
+    if candidates.is_empty() {
+        return None;
+    }
+
+    /* Sort candidates by highest score */
+    candidates.sort_by(|a, b| b.0.cmp(&a.0));
+    let best = candidates.into_iter().next()?;
+
+    Some(NormalizedLyrics {
+        provider: best.2,
+        is_synced: best.1,
+        lines: best.3,
+    })
+}
+
+fn parse_lrc_lines(lrc: &str, duration_ms: i64) -> Vec<NormalizedLyricLine> {
+    let mut lines = Vec::new();
+    let mut offset_ms: i64 = 0;
+
+    for raw_line in lrc.lines() {
+        let trimmed = raw_line.trim();
+        /* ASCII-case-insensitive prefix checks without a lowercase copy. */
+        if starts_with_ignore_ascii_case(trimmed, "[offset:") && trimmed.ends_with(']') {
+            let val = trimmed[8..trimmed.len() - 1].trim();
+            if let Ok(parsed) = val.parse::<i64>() {
+                offset_ms = parsed;
+            }
+            continue;
+        }
+        if trimmed.is_empty()
+            || starts_with_ignore_ascii_case(trimmed, "[ti:")
+            || starts_with_ignore_ascii_case(trimmed, "[ar:")
+            || starts_with_ignore_ascii_case(trimmed, "[al:")
+            || starts_with_ignore_ascii_case(trimmed, "[by:")
+        {
+            continue;
+        }
+
+        if trimmed.starts_with('{') && trimmed.ends_with('}') {
+            if let Some((Some(json_time), clean_text)) = sanitize_lyric_line_text(trimmed) {
+                if duration_ms <= 0 || json_time <= duration_ms + 10_000 {
+                    lines.push(NormalizedLyricLine {
+                        time_ms: json_time.max(0),
+                        text: clean_text,
+                        end_time_ms: None,
+                    });
+                }
+            }
+            continue;
+        }
+
+        let mut rest = trimmed;
+        let mut timestamps = Vec::new();
+        while rest.starts_with('[') {
+            if let Some(close_bracket) = rest.find(']') {
+                let tag = &rest[1..close_bracket];
+                if let Some(ts) = parse_lrc_timestamp(tag) {
+                    timestamps.push((ts + offset_ms).max(0));
+                    rest = &rest[close_bracket + 1..];
+                    continue;
+                }
+            }
+            break;
+        }
+
+        if timestamps.is_empty() {
+            continue;
+        }
+
+        let raw_text = rest.trim();
+        let (_, mut clean_text) = match sanitize_lyric_line_text(raw_text) {
+            Some(pair) => pair,
+            None => continue,
+        };
+
+        /* Clone per timestamp is unavoidable for duplicates, but the last kept
+           line can own the String outright (#20). */
+        let kept: Vec<i64> = timestamps
+            .into_iter()
+            .filter(|&t| duration_ms <= 0 || t <= duration_ms + 10_000)
+            .collect();
+        let last_idx = kept.len().saturating_sub(1);
+        for (i, time_ms) in kept.into_iter().enumerate() {
+            let text = if i == last_idx {
+                std::mem::take(&mut clean_text)
+            } else {
+                clean_text.clone()
+            };
+            lines.push(NormalizedLyricLine {
+                time_ms,
+                text,
+                end_time_ms: None,
+            });
+        }
+    }
+    lines
+}
+
+fn parse_lrc_timestamp(tag: &str) -> Option<i64> {
+    /* Iterate split without collecting a Vec per timestamp (#22). */
+    let mut it = tag.split(':');
+    let first = it.next()?;
+    let second = it.next()?;
+    let third = it.next();
+    if it.next().is_some() {
+        return None;
+    }
+
+    let lead: i64 = first.trim().parse().ok()?;
+    if lead < 0 {
+        return None;
+    }
+
+    /* Parse one "[ss]" or "[ss.frac]" field: digits-only seconds plus an
+       optional fractional part (ASCII digits enforced, so no negatives). */
+    fn sec_field(field: &str) -> Option<(i64, i64)> {
+        let f = field.trim();
+        match f.split_once('.') {
+            Some((s, frac)) => {
+                if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                Some((s.parse().ok()?, parse_frac_ms(frac.trim())?))
+            }
+            None => {
+                if f.is_empty() || !f.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                Some((f.parse().ok()?, 0))
+            }
+        }
+    }
+
+    let (total_sec, frac) = match third {
+        /* Three parts = [h:m:s] or [h:m:s.frac]: handle hours explicitly
+           instead of misreading the middle field as seconds (#19). */
+        Some(third) => {
+            let m_field = second.trim();
+            if m_field.is_empty() || !m_field.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let m: i64 = m_field.parse().ok()?;
+            if m >= 60 {
+                return None;
+            }
+            let (s, f) = sec_field(third)?;
+            let base = lead.checked_mul(3600)?.checked_add(m.checked_mul(60)?)?;
+            (base.checked_add(s)?, f)
+        }
+        /* Two parts = [m:ss] or [m:ss.frac]. */
+        None => {
+            let (s, f) = sec_field(second)?;
+            (lead.checked_mul(60)?.checked_add(s)?, f)
+        }
+    };
+
+    total_sec.checked_mul(1_000)?.checked_add(frac)
+}
+
+fn parse_frac_ms(frac_str: &str) -> Option<i64> {
+    if frac_str.is_empty() {
+        return Some(0);
+    }
+    let v: i64 = frac_str.parse().ok()?;
+    if v < 0 {
+        return None;
+    }
+    /* Scale fractional digits to milliseconds: "5" -> 500ms, "50" -> 500ms,
+       "500" -> 500ms; >3 digits keep scaling ("0500" -> 500ms) instead of
+       collapsing to 0 (#18). */
+    let digits = frac_str.len() as u32;
+    if digits <= 3 {
+        match digits {
+            1 => v.checked_mul(100),
+            2 => v.checked_mul(10),
+            _ => Some(v),
+        }
+    } else {
+        let ten_pow = 10i64.checked_pow(digits - 3)?;
+        v.checked_div(ten_pow)
+    }
+}
+
+pub fn pack_lyrics(lyrics: &NormalizedLyrics) -> String {
+    if lyrics.lines.is_empty() {
+        return String::new();
+    }
+    let mut out = String::with_capacity(lyrics.lines.len() * 64 + 32);
+    out.push_str(if lyrics.is_synced { "1" } else { "0" });
+    out.push('\x1F');
+    out.push_str(&lyrics.provider);
+    for line in &lyrics.lines {
+        out.push('\n');
+        out.push_str(&line.time_ms.to_string());
+        out.push('\x1F');
+        if let Some(end_ms) = line.end_time_ms {
+            out.push_str(&end_ms.to_string());
+        }
+        out.push('\x1F');
+        let clean_txt = line.text.replace(['\x1F', '\n', '\r'], " ");
+        out.push_str(&clean_txt);
+    }
+    out
+}
