@@ -21,11 +21,13 @@ Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya
 
 ---
 
-## Pembaruan Terbaru — 4.0.51-r3
+## Pembaruan Terbaru — 4.0.51-r5
 
-- **Scrobble Last.fm** — hubungkan akun Last.fm kamu di Pengaturan → Last.fm Scrobble. Setiap pengguna mengisi API Key + Shared Secret miliknya sendiri (tidak ada API key bawaan), lalu lagu yang diputar mengirim *now playing* dan ter-scrobble otomatis setelah 50% durasi atau 4 menit.
-- **Halaman Developers** — label tautan diperbaiki menjadi **Saluran WhatsApp**, dengan kredit terpisah untuk proyek asal [ayashiiiyo/kuro](https://github.com/ayashiiiyo/kuro).
-- **Perbaikan Pengaturan** — judul "Gaya Antarmuka" tidak lagi terjepit; pilihan gaya kini tampil penuh di bawah judulnya.
+- **Dialog update tampilan besar** — pemberitahuan update kini tampil besar bergaya *Software Update*: judul, banner versi, bagian "Yang baru" berisi catatan rilis, dan tombol **Unduh Sekarang** / **Ingatkan Nanti**.
+- **Logo developer SulDev baru** di halaman Developers.
+- **Kontak WhatsApp ThatsmeSul** — tautan di halaman Developers kini langsung membuka chat WhatsApp ke nomor ThatsmeSul.
+- **Cek update ke GitHub ini** (sejak r4) — aplikasi mengecek rilis terbaru langsung dari [Rian88768/This-my-apl](https://github.com/Rian88768/This-my-apl), jadi update berikutnya terdeteksi otomatis dari dalam aplikasi.
+- **Scrobble Last.fm** (sejak r3) — hubungkan akun Last.fm kamu di Pengaturan → Last.fm Scrobble dengan API Key + Shared Secret milikmu sendiri.
 
 Unduh APK terbaru di halaman [Releases](https://github.com/Rian88768/This-my-apl/releases).
 
@@ -113,7 +115,7 @@ kuro-core/       # native core (Rust)
 GitHub: [@ZenzzXD](https://github.com/ZenzzXD)
 
 Diperbarui oleh **ThatsmeSul**
-GitHub: [@Rian88768](https://github.com/Rian88768) · [Saluran WhatsApp](https://whatsapp.com/channel/0029Vb8Ngxn29752W4bgk70Z)
+GitHub: [@Rian88768](https://github.com/Rian88768) · [WhatsApp](https://wa.me/6283179956449)
 
 ## Lisensi
 

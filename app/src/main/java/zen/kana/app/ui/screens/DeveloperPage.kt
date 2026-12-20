@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,7 @@ import zen.kana.app.R
 import zen.kana.app.ui.theme.KanaAppTheme
 import zen.kana.app.ui.theme.Typography
 
-private const val WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029Vb8Ngxn29752W4bgk70Z"
+private const val WHATSAPP_URL = "https://wa.me/6283179956449"
 private const val KURO_GITHUB_URL = "https://github.com/ayashiiiyo/kuro"
 
 @Composable
@@ -144,9 +145,9 @@ fun DeveloperPage(onDismiss: () -> Unit) {
                                 Spacer(modifier = Modifier.height(14.dp))
                                 DeveloperLinkRow(
                                     icon = Icons.Outlined.Campaign,
-                                    title = "Saluran WhatsApp",
-                                    subtitle = "whatsapp.com/channel",
-                                    onClick = { openUrl(WHATSAPP_CHANNEL_URL) }
+                                    title = "WhatsApp ThatsmeSul",
+                                    subtitle = "+62 831-7995-6449 · ketuk untuk chat",
+                                    onClick = { openUrl(WHATSAPP_URL) }
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 DeveloperLinkRow(
@@ -197,30 +198,34 @@ private fun DeveloperHero() {
         Box(contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .size(168.dp)
+                    .fillMaxWidth()
+                    .widthIn(max = 360.dp)
+                    .aspectRatio(2.2f)
                     .background(
                         Brush.radialGradient(
                             colors = listOf(colors.accent.copy(alpha = 0.22f), Color.Transparent)
                         ),
-                        CircleShape
+                        RoundedCornerShape(24.dp)
                     )
             )
             Box(
                 modifier = Modifier
-                    .size(108.dp)
+                    .fillMaxWidth()
+                    .widthIn(max = 320.dp)
+                    .aspectRatio(2.2f)
                     .border(
                         2.dp,
                         Brush.linearGradient(
                             listOf(colors.accent, Color.White.copy(alpha = 0.22f))
                         ),
-                        CircleShape
+                        RoundedCornerShape(20.dp)
                     )
                     .padding(4.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(18.dp))
             ) {
                 Image(
                     painter = painterResource(R.drawable.developer_avatar),
-                    contentDescription = "ThatsmeSul",
+                    contentDescription = "SulDev — ThatsmeSul",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

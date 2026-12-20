@@ -1,44 +1,46 @@
 package zen.kana.app.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.ui.res.stringResource
-import zen.kana.app.R
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import zen.kana.app.R
 import zen.kana.app.data.update.UpdateInfo
 import zen.kana.app.ui.theme.KanaAppTheme
 import zen.kana.app.ui.theme.Typography
 
+/**
+ * Dialog update tampilan besar bergaya "Software Update":
+ * judul + subjudul versi di tengah, bagian "Yang baru" dengan banner,
+ * catatan rilis yang bisa di-scroll, lalu tombol lebar bertumpuk
+ * "Unduh Sekarang" / "Ingatkan Nanti" dipisahkan garis.
+ */
 @Composable
 fun UpdateDialog(
     updateInfo: UpdateInfo,
@@ -47,130 +49,155 @@ fun UpdateDialog(
 ) {
     val colors = KanaAppTheme.colors
     val scrollState = rememberScrollState()
+    val notes = cleanNotes(updateInfo.releaseNotes)
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxWidth(0.90f)
-                .clip(RoundedCornerShape(24.dp))
+                .fillMaxWidth(0.92f)
+                .clip(RoundedCornerShape(28.dp))
                 .background(colors.surface)
-                .border(1.dp, colors.border, RoundedCornerShape(24.dp))
-                .padding(24.dp)
+                .border(1.dp, colors.border, RoundedCornerShape(28.dp))
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = "Update Tersedia",
+                    style = Typography.titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Kana Music ${updateInfo.versionName} siap diunduh.",
+                    style = Typography.bodyMedium.copy(fontSize = 15.sp),
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+            HorizontalDivider(color = colors.border)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+            ) {
+                Text(
+                    text = "Yang baru",
+                    style = Typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Banner versi: gradasi aksen tema + ikon aplikasi.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(colors.accent, colors.accent.copy(alpha = 0.45f), colors.card)
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(colors.card)
-                            .border(1.dp, colors.border, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.NewReleases,
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(
+                            painter = painterResource(R.mipmap.ic_launcher),
                             contentDescription = null,
-                            tint = colors.textPrimary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(16.dp))
                         )
-                    }
-
-                    Spacer(modifier = Modifier.width(14.dp))
-
-                    Column {
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = stringResource(R.string.update_available),
-                            style = Typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary
+                            text = "Kana Music ${updateInfo.versionName}",
+                            style = Typography.titleMedium.copy(
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White
                         )
                         Text(
-                            text = "Kana v${updateInfo.versionName}",
-                            style = Typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                            color = colors.textSecondary
+                            text = "diperbarui oleh ThatsmeSul",
+                            style = Typography.bodySmall.copy(fontSize = 12.sp),
+                            color = Color.White.copy(alpha = 0.85f)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
-
-                if (updateInfo.releaseNotes.isNotBlank()) {
+                if (notes.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = stringResource(R.string.update_whats_new),
-                        style = Typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                        color = colors.textMuted
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Box(
+                        text = notes,
+                        style = Typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                        color = colors.textPrimary,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height((130).dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.card)
-                            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                            .padding(12.dp)
+                            .heightIn(max = 220.dp)
                             .verticalScroll(scrollState)
-                    ) {
-                        Text(
-                            text = updateInfo.releaseNotes,
-                            style = Typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                            color = colors.textPrimary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
+                    )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.update_later),
-                            color = colors.textSecondary,
-                            style = Typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                        )
-                    }
+                Spacer(modifier = Modifier.height(24.dp))
+            }
 
-                    Button(
-                        onClick = {
-                            onDownloadClick()
-                            onDismiss()
-                        },
-                        modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.textPrimary,
-                            contentColor = colors.background
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.update_now),
-                            style = Typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
+            HorizontalDivider(color = colors.border)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onDownloadClick()
+                        onDismiss()
                     }
-                }
+                    .padding(vertical = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Unduh Sekarang",
+                    style = Typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary
+                )
+            }
+            HorizontalDivider(color = colors.border)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onDismiss() }
+                    .padding(vertical = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Ingatkan Nanti",
+                    style = Typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                    color = colors.textSecondary
+                )
             }
         }
     }
 }
+
+/** Bersihkan penanda markdown sederhana dari catatan rilis GitHub. */
+private fun cleanNotes(raw: String): String =
+    raw.lines()
+        .map { line ->
+            line.trim()
+                .removePrefix("##").removePrefix("#").trim()
+                .replace("**", "")
+                .replace("`", "")
+        }
+        .joinToString("\n")
+        .trim()
