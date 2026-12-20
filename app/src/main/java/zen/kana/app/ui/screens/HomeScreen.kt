@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -42,8 +43,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.NorthWest
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.animation.core.animateDpAsState
@@ -51,10 +57,12 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.TrendingUp
 import zen.kana.app.data.model.PlaylistBrowseDetails
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,17 +87,24 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -102,6 +117,7 @@ import zen.kana.app.data.model.HomeSection
 import zen.kana.app.data.model.HomeSectionType
 import zen.kana.app.data.model.Track
 import zen.kana.app.ui.components.AddToPlaylistDialog
+import zen.kana.app.ui.components.ArtistInfoPage
 import zen.kana.app.ui.components.LoginWebViewDialog
 import zen.kana.app.ui.components.PlaylistDetailSheet
 import zen.kana.app.ui.components.ProfileMenuSheet
@@ -220,6 +236,28 @@ fun HomeScreen(
     var trackForPlaylist by remember { mutableStateOf<Track?>(null) }
     var trackForOptions by remember { mutableStateOf<Track?>(null) }
 
+    /* Pencarian langsung dari Beranda (r9): kolom pencarian di top bar adalah
+       kolom teks sungguhan dan hasilnya tampil menggantikan konten Beranda,
+       memakai aliran pencarian MusicViewModel yang sama dengan tab Cari
+       (saran, hasil, riwayat) tanpa memindah tab. */
+    var homeSearchQuery by rememberSaveable { mutableStateOf("") }
+    var isHomeSearchActive by rememberSaveable { mutableStateOf(false) }
+    var artistInfoName by rememberSaveable { mutableStateOf<String?>(null) }
+    val homeSearchResults by viewModel.searchResults.collectAsState()
+    val homeSearchSuggestions by viewModel.suggestions.collectAsState()
+    val isHomeSearching by viewModel.isSearching.collectAsState()
+    val homeSearchRecents by viewModel.searchRecents.collectAsState()
+    val homeFocusManager = LocalFocusManager.current
+    val homeKeyboardController = LocalSoftwareKeyboardController.current
+    val homeSearchFocusRequester = remember { FocusRequester() }
+    val exitHomeSearch: () -> Unit = {
+        homeSearchQuery = ""
+        isHomeSearchActive = false
+        viewModel.search("")
+        homeFocusManager.clearFocus()
+        homeKeyboardController?.hide()
+    }
+
     val haptic = LocalHapticFeedback.current
     var selectedGenre by rememberSaveable { mutableStateOf("Semua") }
     /* Stable chip list: genre keys are static, only labels resolve from resources.*/
@@ -245,6 +283,10 @@ fun HomeScreen(
     BackHandler(enabled = !isPlayerExpanded && selectedGenre != "Semua") {
         selectedGenre = "Semua"
         viewModel.loadTrending()
+    }
+
+    BackHandler(enabled = !isPlayerExpanded && isHomeSearchActive) {
+        exitHomeSearch()
     }
 
     val colors = KanaAppTheme.colors
@@ -298,9 +340,78 @@ fun HomeScreen(
             HomeTopBar(
                 currentAccount = currentAccount,
                 onRecentsClick = { showRecentsDialog = true },
-                onSearchClick = onOpenSearchTab,
-                onProfileClick = { showProfileMenu = true }
+                onProfileClick = { showProfileMenu = true },
+                searchQuery = homeSearchQuery,
+                isSearchActive = isHomeSearchActive,
+                searchFocusRequester = homeSearchFocusRequester,
+                onSearchFocus = { isHomeSearchActive = true },
+                onSearchQueryChange = {
+                    homeSearchQuery = it
+                    isHomeSearchActive = true
+                    viewModel.loadSuggestions(it)
+                },
+                onSearchSubmit = {
+                    homeFocusManager.clearFocus()
+                    homeKeyboardController?.hide()
+                    if (homeSearchQuery.isNotBlank()) {
+                        viewModel.recordSearchQuery(homeSearchQuery)
+                        viewModel.searchWithFilter(homeSearchQuery, "All")
+                    }
+                },
+                onClearSearchQuery = {
+                    homeSearchQuery = ""
+                    viewModel.search("")
+                    homeSearchFocusRequester.requestFocus()
+                },
+                onExitSearch = exitHomeSearch
             )
+
+            if (isHomeSearchActive) {
+                HomeSearchBody(
+                    query = homeSearchQuery,
+                    results = homeSearchResults,
+                    suggestions = homeSearchSuggestions,
+                    isSearching = isHomeSearching,
+                    recents = homeSearchRecents,
+                    currentTrackId = currentTrack?.id,
+                    favoriteIds = favoriteIds,
+                    isLoadingTrack = isLoadingTrack,
+                    reducedMotion = reducedMotion,
+                    onSuggestionClick = { suggestion ->
+                        homeSearchQuery = suggestion
+                        homeFocusManager.clearFocus()
+                        homeKeyboardController?.hide()
+                        viewModel.recordSearchQuery(suggestion)
+                        viewModel.searchWithFilter(suggestion, "All")
+                    },
+                    onRecentClick = { recent ->
+                        homeSearchQuery = recent
+                        homeFocusManager.clearFocus()
+                        homeKeyboardController?.hide()
+                        viewModel.recordSearchQuery(recent)
+                        viewModel.searchWithFilter(recent, "All")
+                    },
+                    onRemoveRecent = { viewModel.removeFromRecents(it) },
+                    onTrackClick = { track ->
+                        homeFocusManager.clearFocus()
+                        homeKeyboardController?.hide()
+                        when {
+                            track.isArtistProfile -> artistInfoName = track.title
+                            track.isCollection -> viewModel.openBrowseItemDetails(track)
+                            else -> {
+                                if (homeSearchQuery.isNotBlank()) {
+                                    viewModel.recordSearchQuery(homeSearchQuery)
+                                }
+                                viewModel.playTrackFromSearch(track)
+                            }
+                        }
+                    },
+                    onFavoriteClick = { viewModel.toggleFavorite(it) },
+                    onMoreClick = { trackForOptions = it },
+                    onPlayNext = { playNextFromUi(it, viewModel) },
+                    onAddQueue = { viewModel.addToQueue(it) }
+                )
+            } else {
 
             val visibleMoodChips = remember(selectedGenre, genreChips) {
                 if (selectedGenre == "Semua") {
@@ -504,6 +615,7 @@ fun HomeScreen(
                     }
                 }
             }
+            }
         }
 
         AnimatedVisibility(
@@ -527,6 +639,31 @@ fun HomeScreen(
                     onTrackMoreClick = { trackForOptions = it }
                 )
             }
+        }
+
+        /* Halaman info penyanyi dari hasil pencarian Beranda, sama seperti tab Cari. */
+        artistInfoName?.let { artistName ->
+            ArtistInfoPage(
+                artistName = artistName,
+                onDismiss = { artistInfoName = null },
+                onPlayTrack = { artistTrack ->
+                    artistInfoName = null
+                    viewModel.playTrack(artistTrack)
+                },
+                onOpenCollection = { collection ->
+                    artistInfoName = null
+                    viewModel.openBrowseItemDetails(
+                        Track(
+                            id = collection.browseId,
+                            url = "",
+                            title = collection.title,
+                            artist = artistName,
+                            thumbnailUrl = collection.thumbnailUrl.orEmpty(),
+                            browseId = collection.browseId
+                        )
+                    )
+                }
+            )
         }
     }
 
@@ -1387,12 +1524,208 @@ private fun HomeExploreQuickRow(
     }
 }
 
+
+/**
+ * Badan pencarian Beranda (r9): riwayat pencarian saat kolom kosong, lalu saran
+ * + hasil lagu saat mengetik. Datanya dari aliran MusicViewModel yang sama
+ * dengan tab Cari; baris lagu memakai TrackItem dan sheet opsi Beranda yang
+ * sudah ada, jadi memutar lagu/menu lagu berperilaku sama.
+ */
+@Composable
+private fun HomeSearchBody(
+    query: String,
+    results: List<Track>,
+    suggestions: List<String>,
+    isSearching: Boolean,
+    recents: List<String>,
+    currentTrackId: String?,
+    favoriteIds: Set<String>,
+    isLoadingTrack: Boolean,
+    reducedMotion: Boolean,
+    onSuggestionClick: (String) -> Unit,
+    onRecentClick: (String) -> Unit,
+    onRemoveRecent: (String) -> Unit,
+    onTrackClick: (Track) -> Unit,
+    onFavoriteClick: (Track) -> Unit,
+    onMoreClick: (Track) -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onAddQueue: (Track) -> Unit
+) {
+    val colors = KanaAppTheme.colors
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 156.dp)
+    ) {
+        if (query.isBlank()) {
+            if (recents.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.search_recents_title),
+                        style = Typography.headlineMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 12.dp)
+                    )
+                }
+                items(recents, key = { "home_recent_$it" }, contentType = { "recent_query" }) { recentQuery ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onRecentClick(recentQuery) }
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.History,
+                            contentDescription = null,
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Text(
+                            text = recentQuery,
+                            style = Typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { onRemoveRecent(recentQuery) }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Hapus riwayat pencarian",
+                                tint = colors.textMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            if (suggestions.isNotEmpty()) {
+                items(suggestions, key = { "home_sugg_${it.ifBlank { it.hashCode().toString() }}" }) { suggestion ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSuggestionClick(suggestion) }
+                            .padding(horizontal = 18.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = suggestion,
+                            style = Typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.NorthWest,
+                            contentDescription = null,
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                item { Spacer(modifier = Modifier.height(8.dp)) }
+            }
+
+            if (isSearching) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = colors.accent,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                }
+            }
+
+            if (results.isNotEmpty()) {
+                items(results, key = { "home_search_${it.id}" }, contentType = { "track" }) { track ->
+                    TrackItem(
+                        track = track.copy(isFavorite = track.id in favoriteIds),
+                        isPlaying = currentTrackId == track.id,
+                        isLoading = isLoadingTrack && currentTrackId == track.id,
+                        onClick = { onTrackClick(track) },
+                        onFavoriteClick = { onFavoriteClick(track) },
+                        onMoreClick = { onMoreClick(track) },
+                        onPlayNext = { onPlayNext(track) },
+                        onAddQueue = { onAddQueue(track) },
+                        reducedMotion = reducedMotion
+                    )
+                }
+            } else if (!isSearching && suggestions.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 64.dp, start = 32.dp, end = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.card),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SearchOff,
+                                    contentDescription = null,
+                                    tint = colors.textMuted,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = stringResource(R.string.search_not_found),
+                                style = Typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.search_not_found_sub),
+                                style = Typography.bodyMedium,
+                                color = colors.textMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HomeTopBar(
     currentAccount: UserAccount?,
     onRecentsClick: () -> Unit,
-    onSearchClick: () -> Unit = {},
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    searchQuery: String = "",
+    isSearchActive: Boolean = false,
+    searchFocusRequester: FocusRequester = remember { FocusRequester() },
+    onSearchFocus: () -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
+    onSearchSubmit: () -> Unit = {},
+    onClearSearchQuery: () -> Unit = {},
+    onExitSearch: () -> Unit = {}
 ) {
     val colors = KanaAppTheme.colors
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
@@ -1455,7 +1788,10 @@ private fun HomeTopBar(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        /* Search pill kaca lebar: satu pintu masuk ke pencarian. */
+        /* Search pill kaca lebar: kolom teks sungguhan (r9), mencari langsung
+           dari Beranda tanpa beralih ke tab Cari. Saat mode pencarian aktif,
+           ikon kiri menjadi tombol kembali dan ada tombol X untuk menghapus
+           teks; tombol kembali Android juga keluar dari mode pencarian. */
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1463,25 +1799,69 @@ private fun HomeTopBar(
                 .clip(CircleShape)
                 .background(glassFill(colors))
                 .border(1.dp, glassRim(colors), CircleShape)
-                .clickable(onClick = onSearchClick)
-                .padding(start = 16.dp, end = 6.dp),
+                .padding(start = 6.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = colors.textMuted,
-                modifier = Modifier.size(19.dp)
-            )
+            if (isSearchActive) {
+                IconButton(onClick = onExitSearch, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.width(10.dp))
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = colors.textMuted,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = stringResource(R.string.search_what_do_you_want_to_listen_to),
-                color = colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = Typography.bodyLarge.copy(fontSize = 14.sp),
-                modifier = Modifier.weight(1f)
-            )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.search_what_do_you_want_to_listen_to),
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = Typography.bodyLarge.copy(fontSize = 14.sp)
+                    )
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = Typography.bodyLarge.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textPrimary
+                    ),
+                    cursorBrush = SolidColor(colors.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(searchFocusRequester)
+                        .onFocusChanged { if (it.isFocused) onSearchFocus() }
+                )
+            }
+            if (searchQuery.isNotEmpty()) {
+                IconButton(onClick = onClearSearchQuery, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Hapus pencarian",
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }

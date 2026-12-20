@@ -21,9 +21,10 @@ Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya
 
 ---
 
-## Pembaruan Terbaru — 4.0.51-r8
+## Pembaruan Terbaru — 4.0.51-r9
 
-- **Pencatat crash lokal** — bila Kana crash, atau musik berhenti sendiri karena aplikasi dimatikan sistem (mis. saat bermain game dan RAM tertekan), kejadiannya kini dicatat di perangkat. Buka **Pengaturan → TENTANG → Log Crash** untuk melihat statusnya dan membagikan log terakhir ke pengembang (mis. lewat WhatsApp di halaman Developers) agar penyebabnya bisa ditelusuri. Log hanya berisi waktu, versi aplikasi, model perangkat, versi Android, dan stack trace/alasan proses berakhir menurut sistem — tanpa data pribadi. Log bisa dihapus dari baris yang sama.
+- **Cari langsung dari Beranda** — kolom pencarian "Apa yang ingin kamu dengarkan?" di Beranda kini kolom teks sungguhan: ketuk, ketik, dan saran serta hasil lagu langsung tampil di Beranda tanpa dipaksa beralih ke tab Cari. Hasilnya sama seperti di tab Cari (ketuk lagu untuk memutar, menu lagu, favorit, putar berikutnya, tambah antrean; album/playlist dan halaman artis juga bisa dibuka). Saat kolom kosong, riwayat pencarian ditampilkan. Tombol kembali di kolom pencarian, tombol X untuk menghapus teks, atau tombol kembali Android mengembalikan tampilan Beranda seperti semula. Tab Cari tetap berfungsi seperti sebelumnya.
+- **Pencatat crash lokal** (sejak r8) — bila Kana crash, atau musik berhenti sendiri karena aplikasi dimatikan sistem (mis. saat bermain game dan RAM tertekan), kejadiannya kini dicatat di perangkat. Buka **Pengaturan → TENTANG → Log Crash** untuk melihat statusnya dan membagikan log terakhir ke pengembang (mis. lewat WhatsApp di halaman Developers) agar penyebabnya bisa ditelusuri. Log hanya berisi waktu, versi aplikasi, model perangkat, versi Android, dan stack trace/alasan proses berakhir menurut sistem — tanpa data pribadi. Log bisa dihapus dari baris yang sama.
 - **Agar tidak dimatikan sistem** — baris baru di **Pengaturan → TENTANG** untuk mengecualikan Kana dari optimasi baterai, supaya pemutaran tidak dihentikan sistem/OEM saat aplikasi lain (mis. game) memakai banyak RAM.
 - **Lebih ringan di background** — artwork notifikasi diperkecil (512px → 384px), buffer pemutaran maks 50 detik → 30 detik, dan cache gambar di memori sedikit dikurangi, agar Kana tidak jadi kandidat utama dibunuh sistem saat RAM tertekan.
 
