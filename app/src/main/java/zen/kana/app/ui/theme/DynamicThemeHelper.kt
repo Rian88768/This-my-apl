@@ -116,3 +116,84 @@ fun rememberDynamicDominantColor(
 
     return animatedColor
 }
+
+/**
+ * Sesuaikan warna dominan sampul menjadi warna aksen yang tetap terbaca:
+ * di tema gelap warna dicerahkan, di tema terang digelapkan, dan saturasi
+ * dinaikkan secukupnya agar sampul pucat/nyaris hitam-putih tidak menghasilkan
+ * aksen yang hilang di background. Hue asli sampul dipertahankan.
+ */
+fun adjustAccentForTheme(color: Color, isDark: Boolean): Color {
+    val r = color.red; val g = color.green; val b = color.blue
+    val max = maxOf(r, g, b); val min = minOf(r, g, b)
+    val delta = max - min
+    var lightness = (max + min) / 2f
+    var saturation = when {
+        delta == 0f -> 0f
+        lightness > 0.5f -> delta / (2f - max - min)
+        else -> delta / (max + min)
+    }
+    val hue = when {
+        delta == 0f -> 0f
+        max == r -> ((g - b) / delta) % 6f
+        max == g -> (b - r) / delta + 2f
+        else -> (r - g) / delta + 4f
+    }.let { if (it < 0f) it + 6f else it } * 60f
+
+    // Sampul nyaris monokrom: beri sedikit saturasi agar aksen tetap hidup,
+    // tapi jangan mengarang warna mencolok dari sampul hitam-putih.
+    saturation = if (saturation < 0.12f) saturation.coerceAtLeast(0.10f)
+        else saturation.coerceIn(0.45f, 0.92f)
+    lightness = if (isDark) lightness.coerceIn(0.58f, 0.74f)
+        else lightness.coerceIn(0.30f, 0.44f)
+
+    val c = (1f - kotlin.math.abs(2f * lightness - 1f)) * saturation
+    val x = c * (1f - kotlin.math.abs((hue / 60f) % 2f - 1f))
+    val m = lightness - c / 2f
+    val (rr, gg, bb) = when {
+        hue < 60f -> Triple(c, x, 0f)
+        hue < 120f -> Triple(x, c, 0f)
+        hue < 180f -> Triple(0f, c, x)
+        hue < 240f -> Triple(0f, x, c)
+        hue < 300f -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    return Color(rr + m, gg + m, bb + m)
+}
+
+/**
+ * Warna aksen global (r6): mengikuti sampul [artworkUrl] saat [enabled],
+ * selain itu [fallbackAccent] (aksen manual pengguna). Transisi halus 450ms
+ * mengikuti animasi ambient yang sudah ada. Ekstraksi gagal / tidak ada lagu
+ * juga kembali ke [fallbackAccent].
+ */
+@Composable
+fun rememberDynamicAccentColor(
+    artworkUrl: String?,
+    enabled: Boolean,
+    fallbackAccent: Color,
+    isDark: Boolean
+): Color {
+    val context = LocalContext.current
+    var target by remember(artworkUrl, enabled, isDark) {
+        mutableStateOf(
+            if (enabled) DynamicThemeHelper.getCachedColor(artworkUrl)
+                ?.let { adjustAccentForTheme(it, isDark) } ?: fallbackAccent
+            else fallbackAccent
+        )
+    }
+    LaunchedEffect(artworkUrl, enabled, isDark, fallbackAccent) {
+        target = if (!enabled || artworkUrl.isNullOrBlank()) {
+            fallbackAccent
+        } else {
+            DynamicThemeHelper.extractDominantColor(context, artworkUrl)
+                ?.let { adjustAccentForTheme(it, isDark) } ?: fallbackAccent
+        }
+    }
+    val animated by animateColorAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "dynamic_accent_color"
+    )
+    return animated
+}

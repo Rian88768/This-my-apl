@@ -21,9 +21,10 @@ Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya
 
 ---
 
-## Pembaruan Terbaru — 4.0.51-r5
+## Pembaruan Terbaru — 4.0.51-r6
 
-- **Dialog update tampilan besar** — pemberitahuan update kini tampil besar bergaya *Software Update*: judul, banner versi, bagian "Yang baru" berisi catatan rilis, dan tombol **Unduh Sekarang** / **Ingatkan Nanti**.
+- **Aksen Dinamis dari Sampul** — warna aksen seluruh aplikasi (tombol, progress, highlight) kini mengikuti warna dominan sampul lagu yang sedang diputar, berpindah halus setiap ganti lagu dan disesuaikan otomatis agar tetap terbaca di mode terang/gelap maupun ketiga gaya antarmuka (Klasik, Liquid Glass, Neobrutalisme). Aktif secara bawaan; bisa dimatikan di **Pengaturan → Tampilan & Bahasa → Aksen Dinamis dari Sampul**. Saat tidak ada lagu diputar, warna aksen manual pilihanmu yang dipakai.
+- **Dialog update tampilan besar** (sejak r5) — pemberitahuan update kini tampil besar bergaya *Software Update*: judul, banner versi, bagian "Yang baru" berisi catatan rilis, dan tombol **Unduh Sekarang** / **Ingatkan Nanti**.
 - **Logo developer SulDev baru** di halaman Developers.
 - **Kontak WhatsApp ThatsmeSul** — tautan di halaman Developers kini langsung membuka chat WhatsApp ke nomor ThatsmeSul.
 - **Cek update ke GitHub ini** (sejak r4) — aplikasi mengecek rilis terbaru langsung dari [Rian88768/This-my-apl](https://github.com/Rian88768/This-my-apl), jadi update berikutnya terdeteksi otomatis dari dalam aplikasi.

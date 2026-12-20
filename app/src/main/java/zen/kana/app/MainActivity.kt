@@ -190,7 +190,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
-            KanaTheme(themeMode = themeMode) {
+            val currentTrack by viewModel.currentTrack.collectAsState()
+            KanaTheme(
+                themeMode = themeMode,
+                artworkUrl = currentTrack?.thumbnailUrlForDisplay(256)?.takeIf { it.isNotBlank() }
+            ) {
                 val isDark = KanaAppTheme.colors.isDark
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, window.decorView)

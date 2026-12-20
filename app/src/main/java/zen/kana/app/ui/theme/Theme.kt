@@ -149,6 +149,7 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun KanaTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    artworkUrl: String? = null,
     content: @Composable () -> Unit
 ) {
     val isSystemDark = isSystemInDarkTheme()
@@ -171,9 +172,19 @@ fun KanaTheme(
         settingsManager.createLocalizedContext(baseContext, currentLanguage)
     }
     val accentOption by settingsManager.accentColor.collectAsState()
-    val accent = remember(accentOption, isDark) {
+    val manualAccent = remember(accentOption, isDark) {
         Color(if (isDark) accentOption.darkColor else accentOption.lightColor)
     }
+    // Aksen Dinamis dari Sampul (r6): aksen global mengikuti sampul lagu yang
+    // diputar; aksen manual jadi fallback. Berlaku untuk ketiga gaya
+    // antarmuka karena diteruskan ke colorScheme + KanaColors.accent di bawah.
+    val dynamicAccentEnabled by settingsManager.dynamicAccentEnabled.collectAsState()
+    val accent = rememberDynamicAccentColor(
+        artworkUrl = artworkUrl,
+        enabled = dynamicAccentEnabled,
+        fallbackAccent = manualAccent,
+        isDark = isDark
+    )
     val interfaceStyle by settingsManager.interfaceStyle.collectAsState()
 
     val isNeo = interfaceStyle == InterfaceStyle.NEOBRUTALISM

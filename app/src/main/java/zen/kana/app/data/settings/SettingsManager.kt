@@ -210,6 +210,20 @@ class SettingsManager private constructor(private val context: Context) {
         return try { AccentColor.valueOf(name) } catch (_: Exception) { AccentColor.BLUE }
     }
 
+    /**
+     * Aksen Dinamis dari Sampul (r6): saat aktif dan ada lagu diputar, warna
+     * aksen global mengikuti warna dominan sampul lagu; warna aksen manual
+     * di atas jadi fallback saat tidak ada lagu. Default aktif agar fitur
+     * langsung terasa, bisa dimatikan di Pengaturan.
+     */
+    private val _dynamicAccentEnabled = MutableStateFlow(prefs.getBoolean(KEY_DYNAMIC_ACCENT_ENABLED, true))
+    val dynamicAccentEnabled: StateFlow<Boolean> = _dynamicAccentEnabled.asStateFlow()
+
+    fun setDynamicAccentEnabled(enabled: Boolean) {
+        _dynamicAccentEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_DYNAMIC_ACCENT_ENABLED, enabled).apply()
+    }
+
     private val _interfaceStyle = MutableStateFlow(loadInterfaceStyle())
     val interfaceStyle: StateFlow<InterfaceStyle> = _interfaceStyle.asStateFlow()
 
@@ -691,6 +705,7 @@ class SettingsManager private constructor(private val context: Context) {
         private const val PREF_NAME = "kana_settings"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_ACCENT_COLOR = "accent_color"
+        private const val KEY_DYNAMIC_ACCENT_ENABLED = "dynamic_accent_enabled"
         private const val KEY_INTERFACE_STYLE = "interface_style"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_LYRICS_LANGUAGE = "lyrics_target_language"

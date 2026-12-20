@@ -134,6 +134,7 @@ fun SettingsDialog(
 
     val currentTheme by settingsManager.themeMode.collectAsState()
     val currentAccent by settingsManager.accentColor.collectAsState()
+    val dynamicAccentEnabled by settingsManager.dynamicAccentEnabled.collectAsState()
     val currentInterfaceStyle by settingsManager.interfaceStyle.collectAsState()
     val currentLanguage by settingsManager.language.collectAsState()
     val currentLyricsLanguage by settingsManager.lyricsLanguage.collectAsState()
@@ -494,6 +495,44 @@ fun SettingsDialog(
                             selected = currentAccent,
                             onSelect = { settingsManager.setAccentColor(it) }
                         )
+
+                        SettingsRowDivider()
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                SettingsIconBadge(icon = Icons.Outlined.Palette)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "Aksen Dinamis dari Sampul",
+                                        style = Typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "Warna aksen mengikuti sampul lagu yang diputar; warna manual di atas dipakai saat tidak ada lagu",
+                                        style = Typography.bodySmall,
+                                        color = colors.textMuted,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            zen.kana.app.ui.design.CupertinoSwitch(
+                                checked = dynamicAccentEnabled,
+                                onCheckedChange = { settingsManager.setDynamicAccentEnabled(it) }
+                            )
+                        }
 
                         SettingsRowDivider()
 
