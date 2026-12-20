@@ -47,7 +47,10 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.ForkRight
+import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Layers
@@ -173,6 +176,7 @@ fun SettingsDialog(
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateStatusMessage by remember { mutableStateOf<String?>(null) }
     var foundUpdateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var crashLogRefresh by remember { mutableStateOf(0) }
 
     var showAudioQualityPicker by remember { mutableStateOf(false) }
     var showDownloadQualityPicker by remember { mutableStateOf(false) }
@@ -759,6 +763,128 @@ fun SettingsDialog(
                                         color = colors.textPrimary
                                     )
                                 }
+                            }
+                        )
+                        HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
+                        // r8: log crash lokal — bagikan ke pengembang bila aplikasi
+                        // crash atau dimatikan sistem saat pemutaran.
+                        val latestCrashLog = remember(crashLogRefresh) {
+                            zen.kana.app.data.crash.CrashLogger.latestLogFile(context)
+                        }
+                        SettingsActionRow(
+                            icon = Icons.Outlined.BugReport,
+                            title = "Log Crash",
+                            subtitle = if (latestCrashLog == null) {
+                                "Belum ada crash tercatat"
+                            } else {
+                                val t = java.text.SimpleDateFormat(
+                                    "d MMM yyyy HH:mm", java.util.Locale("id", "ID")
+                                ).format(java.util.Date(latestCrashLog.lastModified()))
+                                "Terakhir $t — ketuk untuk membagikan"
+                            },
+                            onClick = {
+                                val log = latestCrashLog
+                                if (log == null) {
+                                    Toast.makeText(
+                                        context,
+                                        "Belum ada log crash. Kalau Kana crash atau musik berhenti sendiri, lognya akan muncul di sini.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else {
+                                    runCatching {
+                                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                                            context,
+                                            context.packageName + ".fileprovider",
+                                            log
+                                        )
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            putExtra(Intent.EXTRA_SUBJECT, "Log Crash Kana Music")
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(
+                                            Intent.createChooser(share, "Bagikan Log Crash")
+                                        )
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            "Tidak bisa membuka menu berbagi di perangkat ini.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            },
+                            trailing = {
+                                if (latestCrashLog != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Share,
+                                            contentDescription = "Bagikan log crash",
+                                            tint = colors.textMuted,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        IconButton(onClick = {
+                                            zen.kana.app.data.crash.CrashLogger.clearLogs(context)
+                                            crashLogRefresh++
+                                            Toast.makeText(
+                                                context,
+                                                "Log crash dihapus.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = "Hapus log crash",
+                                                tint = colors.textMuted,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                        HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
+                        // r8: cegah sistem/OEM mematikan pemutaran di background.
+                        val batteryExempt = remember(crashLogRefresh) {
+                            runCatching {
+                                val pm = context.getSystemService(Context.POWER_SERVICE)
+                                    as? android.os.PowerManager
+                                pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+                            }.getOrDefault(false)
+                        }
+                        SettingsActionRow(
+                            icon = Icons.Outlined.BatterySaver,
+                            title = "Agar tidak dimatikan sistem",
+                            subtitle = if (batteryExempt) {
+                                "Sudah dikecualikan dari optimasi baterai"
+                            } else {
+                                "Kecualikan dari optimasi baterai"
+                            },
+                            onClick = {
+                                val opened = runCatching {
+                                    val intent = Intent(
+                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:" + context.packageName)
+                                    )
+                                    context.startActivity(intent)
+                                    true
+                                }.getOrDefault(false)
+                                if (!opened) {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                        )
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            "Pengaturan baterai tidak bisa dibuka di perangkat ini.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                                crashLogRefresh++
                             }
                         )
                     }

@@ -185,7 +185,7 @@ private class KanaNotificationBitmapLoader(
             try {
                 val req = ImageRequest.Builder(context)
                     .data(candidate)
-                    .size(512, 512)
+                    .size(384, 384)
                     .allowHardware(false)
                     .bitmapConfig(Bitmap.Config.ARGB_8888)
                     .memoryCachePolicy(CachePolicy.ENABLED)
@@ -207,7 +207,7 @@ private class KanaNotificationBitmapLoader(
      */
     private fun badgeNotificationArtwork(source: Bitmap): Bitmap {
         return try {
-            val size = if (is64Bit) 512 else 256
+            val size = if (is64Bit) 384 else 256
             val cfg = if (is64Bit) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
             val out = Bitmap.createBitmap(size, size, cfg)
             val canvas = Canvas(out)
@@ -222,9 +222,9 @@ private class KanaNotificationBitmapLoader(
             }
             canvas.drawBitmap(source, matrix, imgPaint)
 
-            val badgeRadius = 38f
-            val cx = size - 54f
-            val cy = size - 54f
+            val badgeRadius = size * 0.074f
+            val cx = size - size * 0.105f
+            val cy = size - size * 0.105f
 
             val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
@@ -442,8 +442,11 @@ class PlaybackService : MediaSessionService() {
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                20_000,
-                50_000,
+                // r8: maks buffer 50 dtk -> 30 dtk agar footprint background
+                // lebih kecil saat RAM tertekan; buffer awal/jeda tetap kecil
+                // sehingga seek dan mulai putar tidak terasa berubah.
+                15_000,
+                30_000,
                 250,
                 750
             )
@@ -906,7 +909,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun buildTrackMediaMetadata(track: Track): MediaMetadata {
-        val artworkUrl = track.thumbnailUrlForDisplay(512).ifBlank { track.highResThumbnailUrl }
+        val artworkUrl = track.thumbnailUrlForDisplay(384).ifBlank { track.highResThumbnailUrl }
         return MediaMetadata.Builder()
             .setTitle(track.title)
             .setArtist(track.artist)
@@ -1466,6 +1469,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        // Service berhenti normal (mis. timeout jeda): tandai sesi bersih
+        // untuk pencatat crash, kecuali UI masih berjalan akan menandainya
+        // lagi saat ditutup pengguna.
+        runCatching { zen.kana.app.data.crash.CrashLogger.markCleanShutdown(this) }
         islandOverlay?.release()
         islandOverlay = null
         persistQueueNow()

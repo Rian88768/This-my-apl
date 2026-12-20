@@ -233,6 +233,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        // Penanda sesi berhenti normal untuk pencatat crash (r8): hanya saat
+        // pengguna benar-benar menutup layar, bukan rotasi/background.
+        if (isFinishing) {
+            runCatching { zen.kana.app.data.crash.CrashLogger.markCleanShutdown(this) }
+        }
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

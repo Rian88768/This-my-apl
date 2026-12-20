@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- r8: agar pengguna bisa mengecualikan Kana dari optimasi baterai
+         lewat Pengaturan, supaya pemutaran tidak dimatikan sistem. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Visualizer r1: hanya diminta saat kartu visualizer dibuka. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

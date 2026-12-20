@@ -21,9 +21,13 @@ Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya
 
 ---
 
-## Pembaruan Terbaru — 4.0.51-r7
+## Pembaruan Terbaru — 4.0.51-r8
 
-- **Perbaikan crash dialog update** — di r5/r6, aplikasi bisa terpental keluar saat dialog "Update Tersedia" muncul (ikon aplikasi berupa adaptive-icon dimuat dengan cara yang tidak didukung). Di r7 ikon dimuat dengan aman dan dialog tidak lagi crash.
+- **Pencatat crash lokal** — bila Kana crash, atau musik berhenti sendiri karena aplikasi dimatikan sistem (mis. saat bermain game dan RAM tertekan), kejadiannya kini dicatat di perangkat. Buka **Pengaturan → TENTANG → Log Crash** untuk melihat statusnya dan membagikan log terakhir ke pengembang (mis. lewat WhatsApp di halaman Developers) agar penyebabnya bisa ditelusuri. Log hanya berisi waktu, versi aplikasi, model perangkat, versi Android, dan stack trace/alasan proses berakhir menurut sistem — tanpa data pribadi. Log bisa dihapus dari baris yang sama.
+- **Agar tidak dimatikan sistem** — baris baru di **Pengaturan → TENTANG** untuk mengecualikan Kana dari optimasi baterai, supaya pemutaran tidak dihentikan sistem/OEM saat aplikasi lain (mis. game) memakai banyak RAM.
+- **Lebih ringan di background** — artwork notifikasi diperkecil (512px → 384px), buffer pemutaran maks 50 detik → 30 detik, dan cache gambar di memori sedikit dikurangi, agar Kana tidak jadi kandidat utama dibunuh sistem saat RAM tertekan.
+
+- **Perbaikan crash dialog update** (sejak r7) — di r5/r6, aplikasi bisa terpental keluar saat dialog "Update Tersedia" muncul (ikon aplikasi berupa adaptive-icon dimuat dengan cara yang tidak didukung). Di r7 ikon dimuat dengan aman dan dialog tidak lagi crash.
 - **Catatan untuk pengguna r5/r6:** karena dialog update di versi tersebut crash, pasang r7 ini **manual sekali** dari halaman [Releases](https://github.com/Rian88768/This-my-apl/releases). Kunci penandatanganan r7 juga berbeda dari r5/r6, jadi bila pemasangan ditolak, hapus dulu aplikasi lama lalu pasang r7 (gunakan fitur Backup di Pengaturan bila ingin menyimpan data). Setelah r7 terpasang, update dari dalam aplikasi berjalan normal lagi.
 - **Aksen Dinamis dari Sampul** (sejak r6) — warna aksen seluruh aplikasi (tombol, progress, highlight) kini mengikuti warna dominan sampul lagu yang sedang diputar, berpindah halus setiap ganti lagu dan disesuaikan otomatis agar tetap terbaca di mode terang/gelap maupun ketiga gaya antarmuka (Klasik, Liquid Glass, Neobrutalisme). Aktif secara bawaan; bisa dimatikan di **Pengaturan → Tampilan & Bahasa → Aksen Dinamis dari Sampul**. Saat tidak ada lagu diputar, warna aksen manual pilihanmu yang dipakai.
 - **Dialog update tampilan besar** (sejak r5) — pemberitahuan update kini tampil besar bergaya *Software Update*: judul, banner versi, bagian "Yang baru" berisi catatan rilis, dan tombol **Unduh Sekarang** / **Ingatkan Nanti**.

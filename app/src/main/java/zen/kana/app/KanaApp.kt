@@ -22,6 +22,10 @@ class KanaApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // Pencatat crash lokal sedini mungkin, sebelum inisialisasi lain.
+        try {
+            zen.kana.app.data.crash.CrashLogger.install(this)
+        } catch (_: Throwable) {}
         try {
             AuthManager.init(this)
         } catch (_: Throwable) {}
@@ -76,7 +80,9 @@ class KanaApp : Application(), ImageLoaderFactory {
             .okHttpClient(imageHttpClient)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(if (is64BitRuntime) 0.08 else 0.06)
+                    // r8: sedikit lebih kecil agar proses tidak jadi kandidat
+                    // utama dibunuh sistem saat RAM tertekan (mis. main game).
+                    .maxSizePercent(if (is64BitRuntime) 0.06 else 0.04)
                     .build()
             }
             .diskCache {

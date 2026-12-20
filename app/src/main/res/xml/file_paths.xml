@@ -11,6 +11,10 @@
     <cache-path
         name="shared_cards"
         path="shared/" />
+    <!-- r8: log crash lokal yang bisa dibagikan pengguna dari Pengaturan. -->
+    <files-path
+        name="crash_logs"
+        path="crash-logs/" />
     <!-- Legacy location used by older versions; kept so pending install notifications
          created before an update still resolve. -->
     <external-path
