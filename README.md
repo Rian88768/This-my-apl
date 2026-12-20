@@ -21,9 +21,11 @@ Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya
 
 ---
 
-## Pembaruan Terbaru — 4.0.51-r6
+## Pembaruan Terbaru — 4.0.51-r7
 
-- **Aksen Dinamis dari Sampul** — warna aksen seluruh aplikasi (tombol, progress, highlight) kini mengikuti warna dominan sampul lagu yang sedang diputar, berpindah halus setiap ganti lagu dan disesuaikan otomatis agar tetap terbaca di mode terang/gelap maupun ketiga gaya antarmuka (Klasik, Liquid Glass, Neobrutalisme). Aktif secara bawaan; bisa dimatikan di **Pengaturan → Tampilan & Bahasa → Aksen Dinamis dari Sampul**. Saat tidak ada lagu diputar, warna aksen manual pilihanmu yang dipakai.
+- **Perbaikan crash dialog update** — di r5/r6, aplikasi bisa terpental keluar saat dialog "Update Tersedia" muncul (ikon aplikasi berupa adaptive-icon dimuat dengan cara yang tidak didukung). Di r7 ikon dimuat dengan aman dan dialog tidak lagi crash.
+- **Catatan untuk pengguna r5/r6:** karena dialog update di versi tersebut crash, pasang r7 ini **manual sekali** dari halaman [Releases](https://github.com/Rian88768/This-my-apl/releases). Kunci penandatanganan r7 juga berbeda dari r5/r6, jadi bila pemasangan ditolak, hapus dulu aplikasi lama lalu pasang r7 (gunakan fitur Backup di Pengaturan bila ingin menyimpan data). Setelah r7 terpasang, update dari dalam aplikasi berjalan normal lagi.
+- **Aksen Dinamis dari Sampul** (sejak r6) — warna aksen seluruh aplikasi (tombol, progress, highlight) kini mengikuti warna dominan sampul lagu yang sedang diputar, berpindah halus setiap ganti lagu dan disesuaikan otomatis agar tetap terbaca di mode terang/gelap maupun ketiga gaya antarmuka (Klasik, Liquid Glass, Neobrutalisme). Aktif secara bawaan; bisa dimatikan di **Pengaturan → Tampilan & Bahasa → Aksen Dinamis dari Sampul**. Saat tidak ada lagu diputar, warna aksen manual pilihanmu yang dipakai.
 - **Dialog update tampilan besar** (sejak r5) — pemberitahuan update kini tampil besar bergaya *Software Update*: judul, banner versi, bagian "Yang baru" berisi catatan rilis, dan tombol **Unduh Sekarang** / **Ingatkan Nanti**.
 - **Logo developer SulDev baru** di halaman Developers.
 - **Kontak WhatsApp ThatsmeSul** — tautan di halaman Developers kini langsung membuka chat WhatsApp ke nomor ThatsmeSul.

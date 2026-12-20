@@ -18,12 +18,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,6 +55,7 @@ fun UpdateDialog(
     val colors = KanaAppTheme.colors
     val scrollState = rememberScrollState()
     val notes = cleanNotes(updateInfo.releaseNotes)
+    val appIcon = rememberAppIconBitmap()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -115,13 +121,26 @@ fun UpdateDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(
-                            painter = painterResource(R.mipmap.ic_launcher),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                        )
+                        // Ikon aplikasi dimuat sebagai bitmap: ic_launcher adalah
+                        // adaptive-icon XML yang tidak didukung painterResource
+                        // (melempar exception dan meng-crash dialog di r5/r6).
+                        if (appIcon != null) {
+                            Image(
+                                bitmap = appIcon,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_foreground),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                            )
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "Kana Music ${updateInfo.versionName}",
@@ -187,6 +206,22 @@ fun UpdateDialog(
                 )
             }
         }
+    }
+}
+
+/**
+ * Muat ikon aplikasi (adaptive icon) sebagai bitmap lewat PackageManager.
+ * Mengembalikan null bila gagal dalam kondisi apa pun — dialog update tidak
+ * boleh crash hanya karena ikon.
+ */
+@Composable
+private fun rememberAppIconBitmap(): ImageBitmap? {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            val drawable = context.packageManager.getApplicationIcon(context.packageName)
+            drawable.toBitmap(width = 192, height = 192).asImageBitmap()
+        }.getOrNull()
     }
 }
 
