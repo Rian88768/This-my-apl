@@ -2,6 +2,7 @@ package zen.kana.app.ui.components
 
 import android.app.Activity
 import android.content.Context
+import android.content.ClipData
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
@@ -90,11 +91,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -177,6 +182,43 @@ fun SettingsDialog(
     var updateStatusMessage by remember { mutableStateOf<String?>(null) }
     var foundUpdateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var crashLogRefresh by remember { mutableStateOf(0) }
+    var showCrashLogDialog by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+
+    // r10: LocalContext di sini adalah localizedContext (hasil
+    // createConfigurationContext, bukan Activity), jadi startActivity tanpa
+    // FLAG_ACTIVITY_NEW_TASK melempar AndroidRuntimeException. Semua intent
+    // keluar dari dialog ini wajib membawa flag tersebut.
+    fun shareCrashLog(log: java.io.File) {
+        runCatching {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                context.packageName + ".fileprovider",
+                log
+            )
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Log Crash Kana Music")
+                clipData = ClipData.newUri(context.contentResolver, "Log Crash Kana Music", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(share, "Bagikan Log Crash").apply {
+                clipData = share.clipData
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_ACTIVITY_NEW_TASK
+                )
+            }
+            context.startActivity(chooser)
+        }.onFailure {
+            Toast.makeText(
+                context,
+                "Tidak bisa membuka menu berbagi di perangkat ini. Gunakan tombol Salin.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     var showAudioQualityPicker by remember { mutableStateOf(false) }
     var showDownloadQualityPicker by remember { mutableStateOf(false) }
@@ -780,39 +822,17 @@ fun SettingsDialog(
                                 val t = java.text.SimpleDateFormat(
                                     "d MMM yyyy HH:mm", java.util.Locale("id", "ID")
                                 ).format(java.util.Date(latestCrashLog.lastModified()))
-                                "Terakhir $t — ketuk untuk membagikan"
+                                "Terakhir $t — ketuk untuk melihat & membagikan"
                             },
                             onClick = {
-                                val log = latestCrashLog
-                                if (log == null) {
+                                if (latestCrashLog == null) {
                                     Toast.makeText(
                                         context,
                                         "Belum ada log crash. Kalau Kana crash atau musik berhenti sendiri, lognya akan muncul di sini.",
                                         Toast.LENGTH_LONG
                                     ).show()
                                 } else {
-                                    runCatching {
-                                        val uri = androidx.core.content.FileProvider.getUriForFile(
-                                            context,
-                                            context.packageName + ".fileprovider",
-                                            log
-                                        )
-                                        val share = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            putExtra(Intent.EXTRA_SUBJECT, "Log Crash Kana Music")
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(
-                                            Intent.createChooser(share, "Bagikan Log Crash")
-                                        )
-                                    }.onFailure {
-                                        Toast.makeText(
-                                            context,
-                                            "Tidak bisa membuka menu berbagi di perangkat ini.",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                                    showCrashLogDialog = true
                                 }
                             },
                             trailing = {
@@ -863,25 +883,47 @@ fun SettingsDialog(
                                 "Kecualikan dari optimasi baterai"
                             },
                             onClick = {
-                                val opened = runCatching {
-                                    val intent = Intent(
-                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                        Uri.parse("package:" + context.packageName)
-                                    )
-                                    context.startActivity(intent)
-                                    true
-                                }.getOrDefault(false)
-                                if (!opened) {
-                                    runCatching {
+                                if (batteryExempt) {
+                                    // Sudah dikecualikan: jangan minta lagi,
+                                    // buka halaman detail aplikasi saja.
+                                    val opened = runCatching {
                                         context.startActivity(
-                                            Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                            Intent(
+                                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.parse("package:" + context.packageName)
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                         )
-                                    }.onFailure {
+                                        true
+                                    }.getOrDefault(false)
+                                    if (!opened) {
                                         Toast.makeText(
                                             context,
-                                            "Pengaturan baterai tidak bisa dibuka di perangkat ini.",
+                                            "Sudah dikecualikan dari optimasi baterai.",
                                             Toast.LENGTH_SHORT
                                         ).show()
+                                    }
+                                } else {
+                                    val opened = runCatching {
+                                        val intent = Intent(
+                                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                            Uri.parse("package:" + context.packageName)
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(intent)
+                                        true
+                                    }.getOrDefault(false)
+                                    if (!opened) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }.onFailure {
+                                            Toast.makeText(
+                                                context,
+                                                "Pengaturan baterai tidak bisa dibuka di perangkat ini.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     }
                                 }
                                 crashLogRefresh++
@@ -1303,6 +1345,81 @@ fun SettingsDialog(
             onToggleEnabled = { id, enabled -> settingsManager.setLyricsProviderEnabled(id, enabled) },
             onResetOrder = { settingsManager.resetLyricsProviderOrder() },
             onDismiss = { showLyricsProviderPicker = false }
+        )
+    }
+
+    if (showCrashLogDialog) {
+        val logFile = remember(crashLogRefresh) {
+            zen.kana.app.data.crash.CrashLogger.latestLogFile(context)
+        }
+        val logText = remember(logFile) {
+            logFile?.let { file ->
+                runCatching {
+                    val bytes = file.readBytes()
+                    val limit = 48 * 1024
+                    val shown = if (bytes.size > limit) bytes.copyOf(limit) else bytes
+                    val text = String(shown, Charsets.UTF_8)
+                    if (bytes.size > limit) {
+                        text + "\n\n… (log dipotong untuk ditampilkan; file lengkap tetap ikut saat dibagikan)"
+                    } else {
+                        text
+                    }
+                }.getOrDefault("Log tidak bisa dibaca.")
+            } ?: "Belum ada log crash."
+        }
+        AlertDialog(
+            onDismissRequest = { showCrashLogDialog = false },
+            containerColor = colors.surface.copy(alpha = 0.96f),
+            title = {
+                Text(
+                    text = "Log Crash",
+                    style = Typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
+            },
+            text = {
+                SelectionContainer {
+                    Text(
+                        text = logText,
+                        style = Typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
+                        ),
+                        color = colors.textSecondary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState())
+                    )
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(logText))
+                        Toast.makeText(
+                            context,
+                            "Log crash disalin. Tempelkan di chat untuk mengirimnya.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }) {
+                        Text(text = "Salin", color = colors.accent)
+                    }
+                    TextButton(
+                        onClick = { logFile?.let { shareCrashLog(it) } },
+                        enabled = logFile != null
+                    ) {
+                        Text(text = "Bagikan", color = colors.accent)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCrashLogDialog = false }) {
+                    Text(text = "Tutup", color = colors.textSecondary)
+                }
+            }
         )
     }
 

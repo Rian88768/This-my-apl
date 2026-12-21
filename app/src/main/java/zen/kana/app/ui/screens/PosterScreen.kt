@@ -304,9 +304,21 @@ private fun sharePoster(context: Context, bmp: Bitmap) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = android.content.ClipData.newUri(
+                context.contentResolver, "Poster Kana Music", uri
+            )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Bagikan poster"))
+        // LocalContext bisa berupa localizedContext non-Activity,
+        // jadi chooser wajib FLAG_ACTIVITY_NEW_TASK.
+        val chooser = Intent.createChooser(intent, "Bagikan poster").apply {
+            clipData = intent.clipData
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_ACTIVITY_NEW_TASK
+            )
+        }
+        context.startActivity(chooser)
     } catch (e: Exception) {
         android.widget.Toast.makeText(context, "Gagal membagikan: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
     }

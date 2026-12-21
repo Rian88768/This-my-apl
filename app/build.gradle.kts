@@ -20,8 +20,8 @@ android {
         applicationId = "zen.kana.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 130
-        versionName = "4.0.51-r9"
+        versionCode = 131
+        versionName = "4.0.51-r10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

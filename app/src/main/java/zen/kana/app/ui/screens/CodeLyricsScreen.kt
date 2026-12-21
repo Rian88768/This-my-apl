@@ -135,9 +135,21 @@ fun CodeLyricsScreen(
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "video/mp4"
                     putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = android.content.ClipData.newUri(
+                        context.contentResolver, "Video Code Lyrics", uri
+                    )
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(intent, null))
+                // LocalContext bisa berupa localizedContext non-Activity,
+                // jadi chooser wajib FLAG_ACTIVITY_NEW_TASK.
+                val chooser = Intent.createChooser(intent, null).apply {
+                    clipData = intent.clipData
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_ACTIVITY_NEW_TASK
+                    )
+                }
+                context.startActivity(chooser)
             }
         }
     }
