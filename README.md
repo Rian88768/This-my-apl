@@ -21,7 +21,11 @@ Proyek ini adalah **fork dari [Kuro](https://github.com/ayashiiiyo/kuro)** karya
 
 ---
 
-## Pembaruan Terbaru — 4.0.51-r10
+## Pembaruan Terbaru — 4.0.51-r11
+
+- **Dengarkan Bersama aktif** — buat room dan bagikan kode 6 karakter, atau gabung ke room teman dengan kodenya. Di dalam room ada antrean bersama, request lagu dari anggota (disetujui host), chat, dan sinkron putar/jeda/ganti lagu mengikuti host. Tiap HP tetap streaming lagunya sendiri, jadi kualitas dan kuota mengikuti perangkat masing-masing. Buka lewat foto profil di Beranda/Cari → **Dengarkan Bersama** → **Buat Room** atau isi nama + kode lalu **Gabung**.
+
+## Pembaruan Sebelumnya — 4.0.51-r10
 
 - **Perbaikan tombol Log Crash & baterai** — di r8/r9, mengetuk **Log Crash** dan **Agar tidak dimatikan sistem** di Pengaturan → TENTANG hanya memunculkan pesan gagal di sebagian perangkat (intent dibuka dari context non-Activity tanpa flag yang wajib). Kini menu berbagi log benar-benar terbuka, dan baris baterai membuka halaman yang benar (bila sudah dikecualikan, membuka detail aplikasi).
 - **Lihat & salin log crash** — mengetuk **Log Crash** kini membuka isi log terakhir langsung di aplikasi, dengan tombol **Salin** (untuk ditempel di chat) dan **Bagikan**. Jadi log tetap bisa dikirim ke pengembang walau menu berbagi bermasalah di perangkat tertentu.
